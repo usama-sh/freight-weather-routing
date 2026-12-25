@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { formatTimeWithZone } from "../format";
-import { type Layer, LAYERS, RISK_COLOR, RISK_LABEL, RISKS } from "../risk";
+import { formatDuration, formatTimeWithZone } from "../format";
+import { type Layer, LAYERS, RISK_COLOR, RISK_LABEL, RISKS, UNKNOWN_COLOR } from "../risk";
 
 const LAST_HOUR = 48;
 const PLAYBACK_HOURS_PER_SECOND = 4;
@@ -10,13 +10,14 @@ interface Props {
   hour: number;
   layer: Layer;
   loading: boolean;
-  error: string | null;
+  problem: string | null;
+  onReload: () => void;
   onHour: (hour: number) => void;
   onLayer: (layer: Layer) => void;
 }
 
 export function ForecastDock(props: Props) {
-  const { departure, hour, layer, loading, error, onHour, onLayer } = props;
+  const { departure, hour, layer, loading, problem, onReload, onHour, onLayer } = props;
   const [playing, setPlaying] = useState(false);
   const latestHour = useRef(hour);
   latestHour.current = hour;
@@ -89,11 +90,15 @@ export function ForecastDock(props: Props) {
           </div>
         </div>
         <output>
-          <strong>+{Math.floor(hour)}h</strong> {moment}
+          <strong>+{formatDuration(hour * 3600)}</strong> {moment}
         </output>
       </div>
       {loading && <p className="dock-note">Loading the heatmap…</p>}
-      {error && <p className="dock-note error">The heatmap didn't load. {error}</p>}
+      {problem && (
+        <p className="dock-note">
+          {problem} <button type="button" onClick={onReload}>Reload heatmap</button>
+        </p>
+      )}
     </section>
   );
 }
@@ -108,6 +113,10 @@ function Legend({ layer }: { layer: Layer }) {
           {layer === "risk" ? RISK_LABEL[risk] : i === 0 ? `0 ${unit}` : `${bands[i - 1]}+`}
         </li>
       ))}
+      <li>
+        <i style={{ background: UNKNOWN_COLOR }} />
+        Unknown
+      </li>
     </ul>
   );
 }

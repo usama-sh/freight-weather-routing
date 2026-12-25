@@ -10,6 +10,7 @@ import { Working } from "./components/Working";
 import type { Layer } from "./risk";
 
 const HOUR_MS = 3_600_000;
+const isPhone = () => window.matchMedia("(max-width: 820px)").matches;
 
 export function App() {
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -26,6 +27,16 @@ export function App() {
   const lastTrip = useRef<TripRequest | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
+  const loadHeatmap = useCallback(async (snapshotId: string, signal: AbortSignal) => {
+    setHeatmap(null);
+    setHeatmapError(null);
+    try {
+      setHeatmap(await fetchHeatmap(snapshotId, signal));
+    } catch (problem) {
+      if (!signal.aborted) setHeatmapError(asApiError(problem).message);
+    }
+  }, []);
+
   const submit = useCallback(async (trip: TripRequest) => {
     running.current?.abort();
     const controller = new AbortController();
@@ -33,35 +44,47 @@ export function App() {
     lastTrip.current = trip;
     setPlanning(true);
     setError(null);
-    setHeatmapError(null);
     try {
       const nextPlan = await planTrip(trip, controller.signal);
       setPlan(nextPlan);
       setSelectedId(nextPlan.routes[0]!.id);
-      setHeatmap(null);
       setHour(0);
       setPlanning(false);
       // Routes show first. The heatmap follows, from the same forecast snapshot.
-      try {
-        setHeatmap(await fetchHeatmap(nextPlan.snapshot_id, controller.signal));
-      } catch (problem) {
-        if (!controller.signal.aborted) setHeatmapError(asApiError(problem).message);
-      }
+      await loadHeatmap(nextPlan.snapshot_id, controller.signal);
     } catch (problem) {
       if (controller.signal.aborted) return;
       setError(asApiError(problem));
       setPlanning(false);
+      // An old result under a new trip would look like the answer to it.
+      setPlan(null);
+      setHeatmap(null);
     }
-  }, []);
+  }, [loadHeatmap]);
 
   // On a phone the map sits below the form, so bring the new result into view.
   useEffect(() => {
-    if (plan && window.matchMedia("(max-width: 820px)").matches) stage.current?.scrollIntoView();
+    if (plan && isPhone()) stage.current?.scrollIntoView();
   }, [plan]);
 
   const retry = useCallback(() => {
     if (lastTrip.current) void submit(lastTrip.current);
   }, [submit]);
+
+  const reloadHeatmap = useCallback(() => {
+    if (plan && running.current) void loadHeatmap(plan.snapshot_id, running.current.signal);
+  }, [plan, loadHeatmap]);
+
+  // A cell with no values at all failed to load. Later hours can be missing for good.
+  const hasGaps = useMemo(
+    () => heatmap?.cells.some((cell) => cell.risk.every((value) => value === null)) ?? false,
+    [heatmap],
+  );
+  const heatmapProblem = heatmapError
+    ? `The heatmap didn't load. ${heatmapError}`
+    : hasGaps
+      ? "Some weather didn't load and shows as grey. Wait a minute, then reload it."
+      : null;
 
   const selected = useMemo(
     () => plan?.routes.find((route) => route.id === selectedId) ?? null,
@@ -72,6 +95,7 @@ export function App() {
   const showCheckpoint = useCallback(
     (eta: string) => {
       if (departure !== null) setHour(Math.min((Date.parse(eta) - departure) / HOUR_MS, 48));
+      if (isPhone()) stage.current?.scrollIntoView();
     },
     [departure],
   );
@@ -84,11 +108,13 @@ export function App() {
           <p>Weather-aware truck routing</p>
         </header>
         <TripForm onSubmit={submit} busy={planning} error={error} />
-        <div className="results" aria-live="polite" aria-busy={planning}>
-          {planning && <Working />}
+        <div className="results" aria-busy={planning}>
+          <div aria-live="polite">
+            {planning && <Working />}
+            {plan && !planning && <Verdict plan={plan} onRetry={retry} />}
+          </div>
           {plan && !planning && (
             <>
-              <Verdict plan={plan} onRetry={retry} />
               <RouteCards plan={plan} selectedId={selectedId} onSelect={setSelectedId} />
               {selected && <CheckpointList route={selected} onPick={showCheckpoint} />}
             </>
@@ -110,7 +136,8 @@ export function App() {
             hour={hour}
             layer={layer}
             loading={!heatmap && !heatmapError}
-            error={heatmapError}
+            problem={heatmapProblem}
+            onReload={reloadHeatmap}
             onHour={setHour}
             onLayer={setLayer}
           />

@@ -1,5 +1,5 @@
 from domain.corridor import build_corridor
-from domain.forecast import cell_center
+from domain.forecast import cell_for
 from domain.routes import Point
 
 SHORT = [Point(32.8, -96.8), Point(32.7, -96.7)]
@@ -17,14 +17,8 @@ def test_grid_respects_the_limit_and_is_regular():
     assert all(lat % step == 0 and lon % step == 0 for lat, lon in corridor.cells)
 
 
-def test_every_route_point_is_surrounded():
-    corridor = build_corridor(LONG, 200)
-    centers = [cell_center(cell) for cell in corridor.cells]
-    reach = corridor.step_degrees
-    for point in LONG:
-        near = [
-            c
-            for c in centers
-            if abs(c.lat - point.lat) <= reach and abs(c.lon - point.lon) <= reach
-        ]
-        assert len(near) >= 4
+def test_every_route_point_has_its_nearest_cell():
+    corridor = build_corridor(LONG, 60)
+    step = round(corridor.step_degrees * 10)
+    assert step >= 8  # Coarse enough that the minimum width no longer guarantees it.
+    assert {cell_for(point, step) for point in LONG} <= set(corridor.cells)

@@ -109,8 +109,8 @@ def _ranking_key(scored: ScoredRoute) -> tuple[bool, bool, float, float, float, 
     """
     average = scored.average_risk
     return (
-        not scored.is_fully_forecast,
         not scored.is_travelable,
+        not scored.is_fully_forecast,
         round(scored.miles_at(RiskLevel.NO_TRAVEL), 1),
         round(scored.miles_at(RiskLevel.SEVERE), 1),
         round(scored.miles_at(RiskLevel.HIGH), 1),

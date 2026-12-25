@@ -75,18 +75,21 @@ There is no database. Everything stored is a short-lived cache that can be fetch
 ## How it finds three routes
 
 Routing services often return only one or two. The app then adds detour points on major roads to
-either side of the trip, removes any out-and-back stretch, and drops routes that share over 70% of
-their road with another or take over 1.5 times as long. If three distinct routes still cannot be
+either side of the trip, removes any out-and-back stretch, and drops a candidate if over 70% of it
+follows a route already chosen, or if it takes over 1.5 times as long as the fastest. If three distinct routes still cannot be
 found, the app says so.
 
 ## Known limits
 
-- Trips over about 930 miles in a straight line use car driving times, because the free truck
-  router refuses them. The app says when this happens.
+- The app uses car routes when truck routing cannot offer three routes and car routing can. This
+  always happens over about 930 miles in a straight line, which the free truck router refuses. The
+  app says when it does.
 - ETAs leave out rest stops and hours-of-service breaks.
 - Truck routing uses Valhalla's default truck size. Load weight affects risk, not road choice.
-- Open-Meteo's free tier allows 600 calls a minute and is for non-commercial use. Several new long
-  trips in one minute can leave gaps, which the app reports and offers to reload.
+- Open-Meteo's free tier allows 600 locations a minute and is for non-commercial use. To fit, very
+  long trips with close checkpoints share forecasts between checkpoints up to about 20 miles apart.
+  Several new trips in one minute can still leave gaps, which the app shows as Unknown and offers
+  to reload.
 - The free API server sleeps when idle, so the first request can take about a minute.
 
 ## Deploy

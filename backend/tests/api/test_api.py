@@ -196,3 +196,23 @@ def test_forecast_request_stops_at_the_last_available_hour(client, fakes):
     heatmap = client.get(f"/api/plans/{data['snapshot_id']}/heatmap").json()
     assert heatmap["cells"][0]["risk"][0] == 0
     assert heatmap["cells"][0]["risk"][48] is None
+
+
+def test_long_trips_stay_within_the_weather_quota(client, fakes, monkeypatch):
+    monkeypatch.setattr(services, "MAX_CHECKPOINT_CELLS", 8)
+    data = client.post("/api/plans", body(spacing_miles=10), format="json").json()
+    assert 0 < len(fakes[1].requested) <= 8
+    assert data["verdict"] == "recommended"
+    assert all(route["unknown_miles"] == 0 for route in data["routes"])
+
+    heatmap = client.get(f"/api/plans/{data['snapshot_id']}/heatmap").json()
+    assert all(cell["risk"][0] == 0 for cell in heatmap["cells"])
+
+
+def test_an_incomplete_route_search_is_not_remembered_for_long(client, fakes, monkeypatch):
+    kept = []
+    monkeypatch.setattr(caches["routes"], "set", lambda key, value, ttl: kept.append(ttl))
+    client.post("/api/plans", body(), format="json")
+    monkeypatch.setattr(fakes[0], "direct", lambda *_: [FakeRouter._road(0, 2)])
+    client.post("/api/plans", body(), format="json")
+    assert kept == [services.ROUTES_TTL_S, services.INCOMPLETE_ROUTES_TTL_S]

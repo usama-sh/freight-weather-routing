@@ -40,16 +40,28 @@ export const TripForm = memo(function TripForm({ busy, error, onSubmit }: Props)
     });
   }
 
+  const clear = (field: string) => setProblems((all) => ({ ...all, [field]: "" }));
   const problem = (field: string) => problems[field] ?? firstMessage(error?.fields[field]);
   return (
     <form className="trip" onSubmit={submit} noValidate>
       <div className="ends">
-        <PlaceInput label="From" value={origin} error={problem("origin")} onChange={setOrigin} />
+        <PlaceInput
+          label="From"
+          value={origin}
+          error={problem("origin")}
+          onChange={(place) => {
+            setOrigin(place);
+            clear("origin");
+          }}
+        />
         <PlaceInput
           label="To"
           value={destination}
           error={problem("destination")}
-          onChange={setDestination}
+          onChange={(place) => {
+            setDestination(place);
+            clear("destination");
+          }}
         />
       </div>
       <div className="pair">
@@ -57,7 +69,10 @@ export const TripForm = memo(function TripForm({ busy, error, onSubmit }: Props)
           <input
             type="datetime-local"
             value={departure}
-            onChange={(event) => setDeparture(event.target.value)}
+            onChange={(event) => {
+              setDeparture(event.target.value);
+              clear("departure");
+            }}
           />
         </Field>
         <Field label="Load (lb)" error={problem("load_lb")}>
@@ -67,7 +82,10 @@ export const TripForm = memo(function TripForm({ busy, error, onSubmit }: Props)
             min={0}
             step={500}
             value={load}
-            onChange={(event) => setLoad(event.target.value)}
+            onChange={(event) => {
+              setLoad(event.target.value);
+              clear("load_lb");
+            }}
           />
         </Field>
       </div>

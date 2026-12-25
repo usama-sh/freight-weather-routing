@@ -67,9 +67,11 @@ export class HeatmapPainter {
 
       let sum = 0;
       let known = 0;
+      let total = 0;
       for (let corner = 0; corner < 4; corner++) {
         const weight = weights[target + corner]!;
         if (weight === 0) continue;
+        total += weight;
         const row = cells[target + corner]! * columns;
         const now = levels[row + first]!;
         const next = levels[row + second]!;
@@ -81,7 +83,7 @@ export class HeatmapPainter {
 
       // Mostly missing data shows as grey, never as low risk.
       const color =
-        known < covered / 2
+        known === 0 || known < total / 2
           ? UNKNOWN_INDEX
           : Math.min(Math.round((sum / known / MAX_LEVEL) * (COLOR_STEPS - 1)), COLOR_STEPS - 1);
       pixels[target] = COLORS[color * 4]!;
@@ -163,6 +165,8 @@ export function buildBlend(heatmap: Heatmap, width: number, height: number, box:
       }
     }
   }
+  // The strip can be one cell wide, so only its outer half fades out.
+  for (let i = 0; i < coverage.length; i++) coverage[i] = Math.min(coverage[i]! * 2, 1);
   return { cells, weights, coverage };
 }
 

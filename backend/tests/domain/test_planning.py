@@ -31,7 +31,7 @@ def plan(routes, load_lb=0):
         for point, wind in zip(route.points, winds, strict=True):
             if wind is not None:
                 cells[cell_for(point)] = hourly([wind] * 24)
-    snapshot = ForecastSnapshot("snap-1", DEPARTURE, cells)
+    snapshot = ForecastSnapshot("snap-1", cells)
     return plan_trip(Trip(DEPARTURE, load_lb, 50), built, snapshot)
 
 
@@ -111,7 +111,7 @@ def test_risk_uses_weather_at_arrival_not_departure():
     storm = hourly([CALM] * 4 + [SEVERE] * 4)
     calm = hourly([CALM] * 8)
     cells = {cell_for(p): calm for p in route.points[:2]} | {cell_for(route.points[2]): storm}
-    result = plan_trip(Trip(DEPARTURE, 0, 50), [route], ForecastSnapshot("s", DEPARTURE, cells))
+    result = plan_trip(Trip(DEPARTURE, 0, 50), [route], ForecastSnapshot("s", cells))
     levels = [c.risk.level for c in result.ranked[0].checkpoints]
     assert levels == [RiskLevel.LOW, RiskLevel.LOW, RiskLevel.SEVERE]
 

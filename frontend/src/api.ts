@@ -49,7 +49,6 @@ export interface Route {
 
 export interface Plan {
   snapshot_id: string;
-  forecast_fetched_at: string;
   weather_source: "live" | "sample_storm";
   verdict: "recommended" | "do_not_depart" | "not_enough_data";
   recommended_route_id: string | null;

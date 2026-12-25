@@ -66,6 +66,14 @@ def test_never_mixes_engines_and_prefers_the_first_on_a_tie():
     assert (search.engine, len(search.options)) == ("a", 2)
 
 
+def test_keeps_truck_routes_unless_cars_offer_all_three():
+    truck = FakeRouter("truck", [road(0, 5)])
+    two = FakeRouter("car", [road(0, 4), road(1, 4)], truck_aware=False)
+    three = FakeRouter("car", [road(0, 4), road(1, 4), road(-1, 4)], truck_aware=False)
+    assert find_routes(ORIGIN, DESTINATION, [truck, two]).engine == "truck"
+    assert find_routes(ORIGIN, DESTINATION, [truck, three]).engine == "car"
+
+
 def test_tells_no_road_apart_from_an_outage():
     down, refused = FakeRouter("a", ProviderUnavailable()), FakeRouter("b", RequestRefused())
     with pytest.raises(NoRouteFound):

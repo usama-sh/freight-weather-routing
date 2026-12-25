@@ -29,11 +29,12 @@ def build_corridor(points: Sequence[Point], max_cells: int) -> Corridor:
 
 def _cells_near(points: Iterable[Point], step: int) -> set[Cell]:
     step_degrees = step / CELLS_PER_DEGREE
-    # At least one full step each way, so the strip has no holes on a coarse grid.
-    lat_reach = max(MIN_HALF_WIDTH_MILES / MILES_PER_DEGREE_LAT, step_degrees)
+    min_reach = MIN_HALF_WIDTH_MILES / MILES_PER_DEGREE_LAT
+    # At least half a step each way, so every point has its nearest cell on a coarse grid.
+    lat_reach = max(min_reach, step_degrees / 2)
     cells: set[Cell] = set()
     for point in points:
-        lon_reach = lat_reach / max(math.cos(math.radians(point.lat)), 0.1)
+        lon_reach = max(min_reach / max(math.cos(math.radians(point.lat)), 0.1), step_degrees / 2)
         for row in _grid_range(point.lat, lat_reach, step_degrees):
             for column in _grid_range(point.lon, lon_reach, step_degrees):
                 cells.add((row * step, column * step))

@@ -38,7 +38,7 @@ def test_a_missing_scored_value_makes_the_reading_missing(field):
 
 
 def test_snapshot_converts_time_zones_and_shares_cells():
-    snapshot = ForecastSnapshot("s", START, {cell_for(Point(41.88, -87.63)): FORECAST})
+    snapshot = ForecastSnapshot("s", {cell_for(Point(41.88, -87.63)): FORECAST})
     chicago_time = START.astimezone(timezone(timedelta(hours=-6)))
     assert snapshot.reading_at(Point(41.92, -87.58), chicago_time) == FORECAST.reading_at(START)
     assert snapshot.reading_at(Point(35, -90), START) is None
@@ -55,3 +55,9 @@ def test_forecast_rejects_naive_start_and_uneven_hours():
         replace(FORECAST, start=datetime(2026, 12, 26))
     with pytest.raises(ValueError):
         replace(FORECAST, rain_in=(0,))
+
+
+def test_a_coarser_snapshot_shares_one_forecast_between_nearby_points():
+    snapshot = ForecastSnapshot("s", {cell_for(Point(41.88, -87.63), 3): FORECAST}, step=3)
+    assert snapshot.reading_at(Point(41.95, -87.55), START) == FORECAST.reading_at(START)
+    assert snapshot.reading_at(Point(42.3, -87.63), START) is None

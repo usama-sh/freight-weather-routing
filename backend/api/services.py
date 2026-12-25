@@ -15,15 +15,18 @@ from domain.routes import Point, sample_checkpoints
 from providers.open_meteo import OpenMeteo
 from providers.photon import Photon, Place
 from providers.routers import OsrmRouter, ValhallaRouter
-from providers.routing import RouteSearch, find_routes
+from providers.routing import WANTED_ROUTES, RouteSearch, find_routes
 from providers.sample_storm import SampleStorm
 
 HEATMAP_HOURS = 48
-MAX_HEATMAP_CELLS = 150  # Each cell counts against the weather quota.
+# Together these stay within the weather service's 600 locations a minute.
+MAX_CHECKPOINT_CELLS = 450
+MAX_HEATMAP_CELLS = 150
 CORRIDOR_SAMPLE_MILES = 10
 FORECAST_DAYS = 16  # Counting today, in UTC.
 
 ROUTES_TTL_S = 24 * 3600
+INCOMPLETE_ROUTES_TTL_S = 10 * 60  # A router may have been down, so look again soon.
 WEATHER_TTL_S = 3600
 PLAN_TTL_S = 2 * 3600
 GEOCODE_TTL_S = 24 * 3600
@@ -94,18 +97,18 @@ def plan(
         raise BeyondForecast
 
     window = _window(trip.departure, last_arrival, last_hour)
-    cells = {
-        cell_for(checkpoint.point)
+    step, cells = _checkpoint_cells(
+        checkpoint.point
         for route in routes
         for checkpoint in sample_checkpoints(route, trip.departure, trip.spacing_miles)
-    }
+    )
     storm = (
         SampleStorm.on_route(routes[0], trip.departure, trip.spacing_miles)
         if sample_storm
         else None
     )
     forecasts = _forecasts(cells, window, storm)
-    snapshot = ForecastSnapshot(uuid.uuid4().hex, datetime.now(UTC), forecasts)
+    snapshot = ForecastSnapshot(uuid.uuid4().hex, forecasts, step)
     corridor_points = tuple(
         checkpoint.point
         for route in routes
@@ -126,7 +129,16 @@ def heatmap(snapshot_id: str) -> Heatmap:
     corridor = build_corridor(saved.corridor_points, MAX_HEATMAP_CELLS)
     missing = set(corridor.cells) - snapshot.cells.keys()
     cells = {**_forecasts(missing, saved.window, saved.storm), **snapshot.cells}
-    return Heatmap(corridor, ForecastSnapshot(snapshot.id, snapshot.fetched_at, cells), saved.trip)
+    return Heatmap(corridor, ForecastSnapshot(snapshot.id, cells), saved.trip)
+
+
+def _checkpoint_cells(points: Iterable[Point]) -> tuple[int, set[Cell]]:
+    """The finest weather grid that covers every checkpoint within the quota."""
+    places = list(points)
+    step = 1
+    while len(cells := {cell_for(point, step) for point in places}) > MAX_CHECKPOINT_CELLS:
+        step += 1
+    return step, cells
 
 
 def _routes(origin: Point, destination: Point) -> RouteSearch:
@@ -135,7 +147,8 @@ def _routes(origin: Point, destination: Point) -> RouteSearch:
     search: RouteSearch | None = store.get(ends)
     if search is None:
         search = find_routes(origin, destination, ROUTERS)
-        store.set(ends, search, ROUTES_TTL_S)
+        complete = search.truck_aware and len(search.options) == WANTED_ROUTES
+        store.set(ends, search, ROUTES_TTL_S if complete else INCOMPLETE_ROUTES_TTL_S)
     return search
 
 

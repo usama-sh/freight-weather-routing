@@ -32,7 +32,7 @@ export function explainChoice(plan: Plan): string {
   const extra = best.duration_s - fastest.duration_s;
   if (extra < 60) return reason(best, next);
   // Drivers want to know why they are not taking the fastest route.
-  return `${reason(best, fastest)} It takes ${formatDuration(extra)} longer than the fastest route.`;
+  return `${reason(best, fastest)} Route ${best.id} takes ${formatDuration(extra)} longer than the fastest route.`;
 }
 
 function reason(best: Route, next: Route): string {

@@ -27,6 +27,7 @@ interface Props {
 export function MapView({ plan, selected, heatmap, layer, hour, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const created = new maplibregl.Map({
@@ -42,7 +43,12 @@ export function MapView({ plan, selected, heatmap, layer, hour, onSelect }: Prop
     });
     created.addControl(attribution, "top-left");
     created.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    // Before "load", an error usually means the base map is missing. Later ones are single tiles.
+    const reportFailure = () => setFailed(true);
+    created.on("error", reportFailure);
     created.on("load", () => {
+      created.off("error", reportFailure);
+      setFailed(false);
       addRouteLayers(created);
       // On a phone the open credits would cover the route. The info button reopens them.
       if (created.getContainer().clientWidth < 600) {
@@ -62,9 +68,14 @@ export function MapView({ plan, selected, heatmap, layer, hour, onSelect }: Prop
   useEffect(() => {
     if (!map || !plan) return;
     const routes = new Map(plan.routes.map((route) => [route.id, route]));
-    const popup = new maplibregl.Popup({ offset: 12, maxWidth: "260px" });
+    const popup = new maplibregl.Popup({
+      offset: 12,
+      maxWidth: "260px",
+      closeOnClick: false, // It would close the popup this same click opens.
+    });
 
     const handleClick = (event: maplibregl.MapMouseEvent) => {
+      popup.remove();
       const { x, y } = event.point;
       const feature = map.queryRenderedFeatures(
         [[x - 6, y - 6], [x + 6, y + 6]],
@@ -173,7 +184,12 @@ export function MapView({ plan, selected, heatmap, layer, hour, onSelect }: Prop
     source.pause();
   }, [map, painter, layer, hour]);
 
-  return <div ref={container} className="map" role="region" aria-label="Route map" />;
+  return (
+    <>
+      <div ref={container} className="map" role="region" aria-label="Route map" />
+      {failed && <p className="map-failed" role="alert">The map didn't load. Reload the page to try again.</p>}
+    </>
+  );
 }
 
 function addRouteLayers(map: maplibregl.Map): void {
@@ -216,9 +232,10 @@ function addRouteLayers(map: maplibregl.Map): void {
     layout: { "circle-sort-key": ["case", isSelected, 1, 0] },
     paint: {
       "circle-color": ["get", "color"],
-      "circle-radius": ["case", isSelected, 6, 3.5],
+      // Smaller when zoomed out, so close checkpoints do not hide the route's colors.
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, ["case", isSelected, 3, 1.5], 7, ["case", isSelected, 6, 3.5]],
       "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": ["case", isSelected, 2, 1],
+      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 4, ["case", isSelected, 0.5, 0.25], 7, ["case", isSelected, 2, 1]],
     },
   });
   map.addLayer({

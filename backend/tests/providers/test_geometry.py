@@ -35,6 +35,13 @@ def test_spur_is_removed_from_distance_and_time():
     assert list(trimmed.miles) == sorted(trimmed.miles)
 
 
+def test_a_long_spur_is_removed_completely():
+    out = path_through((40, -100), (40, -99.5), (40.65, -99.5))  # 45 miles each way.
+    back = path_through((40.65, -99.5), (40, -99.5), (40, -99))
+    trimmed = trim_spur(join(out, back), out.miles[-1])
+    assert max(p.lat for p in trimmed.points) < 40.01
+
+
 def test_route_without_a_spur_is_unchanged():
     path = path_through((40, -100), (40.1, -99.5), (40, -99))
     assert trim_spur(path, path.miles[1]) == path

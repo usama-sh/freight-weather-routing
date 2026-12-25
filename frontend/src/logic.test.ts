@@ -100,7 +100,7 @@ describe("explanation", () => {
     const stormy = route({ miles_by_risk: miles({ severe: 40 }) });
     const safe = route({ id: "B", duration_s: 9000 });
     expect(explainChoice(plan(safe, stormy))).toBe(
-      "It has 40 mi less Severe risk than Route A. It takes 30m longer than the fastest route.",
+      "It has 40 mi less Severe risk than Route A. Route B takes 30m longer than the fastest route.",
     );
   });
 
@@ -109,7 +109,7 @@ describe("explanation", () => {
     const close = route({ id: "C", duration_s: 9300, average_risk: 0.2 });
     const best = route({ id: "B", duration_s: 9000 });
     expect(explainChoice(plan(best, close, blocked))).toBe(
-      "It avoids the No Travel conditions on Route A. It takes 30m longer than the fastest route.",
+      "It avoids the No Travel conditions on Route A. Route B takes 30m longer than the fastest route.",
     );
   });
 

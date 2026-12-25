@@ -84,6 +84,7 @@ export function PlaceInput({ label, value, error, onChange }: Props) {
           typed.current = true;
           setText(event.target.value);
           setStatus("");
+          setOpen(false);
           if (value) onChange(null);
         }}
         onKeyDown={handleKey}

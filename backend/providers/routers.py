@@ -14,6 +14,7 @@ from providers.http import Pacer, ProviderUnavailable, RateLimited, get_json, ne
 
 METERS_PER_MILE = 1609.344
 SECONDS_BETWEEN_REQUESTS = 1.0  # The public servers allow one request per second.
+DETOUR_SEARCH_METERS = 100_000
 HIGHWAY = re.compile(r"\b(I|US|[A-Z]{2}) (\d+)\b")
 
 
@@ -54,8 +55,12 @@ class ValhallaRouter:
 
     def via(self, origin: Point, via: Point, destination: Point) -> RoutePath:
         start, end = _location(origin), _location(destination)
-        # Snap the detour point to a trunk road or motorway, not a farm track.
-        stop = {**_location(via), "search_filter": {"min_road_class": "trunk"}}
+        # Snap the detour point to a trunk road or motorway, even if it is far away.
+        stop = {
+            **_location(via),
+            "search_filter": {"min_road_class": "trunk"},
+            "search_cutoff": DETOUR_SEARCH_METERS,
+        }
 
         straight = haversine_miles(origin, via) + haversine_miles(via, destination)
         if straight < self.max_straight_miles:

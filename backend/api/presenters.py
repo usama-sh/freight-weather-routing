@@ -21,7 +21,6 @@ def plan_json(planned: PlannedTrip) -> dict[str, Any]:
     options = {option.route.id: option for option in search.options}
     return {
         "snapshot_id": planned.snapshot.id,
-        "forecast_fetched_at": planned.snapshot.fetched_at,
         "weather_source": "sample_storm" if planned.storm else "live",
         "verdict": plan.verdict,
         "recommended_route_id": plan.recommended.route.id if plan.recommended else None,

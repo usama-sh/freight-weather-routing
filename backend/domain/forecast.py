@@ -14,9 +14,10 @@ type Cell = tuple[int, int]
 type HourlyValues = tuple[float | None, ...]
 
 
-def cell_for(point: Point) -> Cell:
-    """Snap a point to the weather grid, so nearby checkpoints share one forecast."""
-    return round(point.lat * CELLS_PER_DEGREE), round(point.lon * CELLS_PER_DEGREE)
+def cell_for(point: Point, step: int = 1) -> Cell:
+    """Snap a point to every `step`-th weather cell, so nearby checkpoints share a forecast."""
+    scale = CELLS_PER_DEGREE / step
+    return round(point.lat * scale) * step, round(point.lon * scale) * step
 
 
 def cell_center(cell: Cell) -> Point:
@@ -69,9 +70,9 @@ class ForecastSnapshot:
     """One fetch of the weather. The ranking and the heatmap must share the same one."""
 
     id: str
-    fetched_at: datetime
     cells: Mapping[Cell, HourlyForecast]
+    step: int = 1  # Longer trips use a coarser grid.
 
     def reading_at(self, point: Point, moment: datetime) -> WeatherReading | None:
-        forecast = self.cells.get(cell_for(point))
+        forecast = self.cells.get(cell_for(point, self.step))
         return forecast.reading_at(moment.astimezone(UTC)) if forecast else None

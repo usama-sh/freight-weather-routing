@@ -7,8 +7,9 @@ from itertools import accumulate, pairwise
 
 from domain.routes import Point, haversine_miles
 
-MAX_SPUR_MILES = 30.0
+MAX_SPUR_MILES = 100.0
 SPUR_SAMPLE_MILES = 0.05
+SPUR_CELLS_PER_DEGREE = 500  # Cells wider than SAME_ROAD_MILES.
 SAME_ROAD_MILES = 0.07  # Wide enough to match opposite sides of a divided highway.
 OVERLAP_SAMPLE_MILES = 2.0
 OVERLAP_CELLS_PER_DEGREE = 50  # Cells of about 1.4 miles.
@@ -65,20 +66,30 @@ def trim_spur(path: Path, via_mile: float) -> Path:
     """
     before = _samples(path, max(via_mile - MAX_SPUR_MILES, 0), via_mile)
     after = _samples(path, via_mile, min(via_mile + MAX_SPUR_MILES, path.miles[-1]))
+    returns: dict[tuple[int, int], list[tuple[float, Point]]] = {}
+    for mile, point in after:
+        returns.setdefault(_spur_cell(point), []).append((mile, point))
+
     # Match the earliest departure with the latest return: the longest spur.
-    start_end = next(
-        (
-            (start, end)
-            for start, start_point in before
-            for end, end_point in reversed(after)
-            if abs(start_point.lat - end_point.lat) < 0.002
-            and haversine_miles(start_point, end_point) <= SAME_ROAD_MILES
-        ),
-        None,
-    )
-    if start_end is None or start_end[1] - start_end[0] <= 4 * SAME_ROAD_MILES:
-        return path
-    return _cut(path, *start_end)
+    for start, start_point in before:
+        row, column = _spur_cell(start_point)
+        end = max(
+            (
+                mile
+                for dr in (-1, 0, 1)
+                for dc in (-1, 0, 1)
+                for mile, point in returns.get((row + dr, column + dc), ())
+                if haversine_miles(start_point, point) <= SAME_ROAD_MILES
+            ),
+            default=None,
+        )
+        if end is not None:
+            return _cut(path, start, end) if end - start > 4 * SAME_ROAD_MILES else path
+    return path
+
+
+def _spur_cell(point: Point) -> tuple[int, int]:
+    return round(point.lat * SPUR_CELLS_PER_DEGREE), round(point.lon * SPUR_CELLS_PER_DEGREE)
 
 
 def overlap(path: Path, other: Path) -> float:

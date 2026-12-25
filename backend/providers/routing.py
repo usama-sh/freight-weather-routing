@@ -37,7 +37,10 @@ class RouteSearch:
 
 
 def find_routes(origin: Point, destination: Point, routers: Sequence[Router]) -> RouteSearch:
-    """All options come from one engine, because truck and car ETAs are not comparable."""
+    """All options come from one engine, because truck and car ETAs are not comparable.
+
+    A later engine only replaces an earlier one if it finds all the routes we want.
+    """
     best: tuple[Router, list[RoutePath]] | None = None
     refused = False
     for router in routers:
@@ -50,7 +53,7 @@ def find_routes(origin: Point, destination: Point, routers: Sequence[Router]) ->
         except ProviderUnavailable as error:
             logger.warning("Routing with %s failed: %s", router.name, error)
             continue
-        if best is None or len(found) > len(best[1]):
+        if best is None or len(found) == WANTED_ROUTES:
             best = router, found
         if len(found) == WANTED_ROUTES:
             break

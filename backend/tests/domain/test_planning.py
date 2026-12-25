@@ -5,7 +5,7 @@ import pytest
 from domain.forecast import ForecastSnapshot, HourlyForecast, cell_for
 from domain.planning import Trip, Verdict, plan_trip
 from domain.risk import RiskLevel
-from domain.routes import Point, Route
+from domain.routes import Point, Route, sample_checkpoints
 
 DEPARTURE = datetime(2026, 12, 26, 14, tzinfo=UTC)
 CALM, MODERATE, HIGH, SEVERE, NO_TRAVEL = 10, 30, 40, 50, 60
@@ -52,6 +52,26 @@ def test_then_fewest_high_miles():
 def test_then_lowest_average_risk():
     result = plan({"fast": ((MODERATE,) * 3, 1), "slow": ((CALM, MODERATE, CALM), 9)})
     assert ids(result) == ["slow", "fast"]
+
+
+def moderate_start(route_id, miles, hours):
+    """5 Moderate miles, then calm. Longer routes therefore have a lower average risk."""
+    points = (Point(30, -100), Point(30, -99.9), Point(30, -98))
+    return Route(route_id, points, (0, 10, miles), (0, 60, hours * 3600))
+
+
+def test_detour_does_not_win_by_diluting_the_average():
+    routes = [moderate_start("detour", 350, 6), moderate_start("direct", 290, 5)]
+    cells = {}
+    for route in routes:
+        for c in sample_checkpoints(route, DEPARTURE, 10):
+            cells[cell_for(c.point)] = hourly([CALM] * 24)
+    cells[cell_for(routes[0].points[0])] = hourly([MODERATE] * 24)
+    result = plan_trip(Trip(DEPARTURE, 0, 10), routes, ForecastSnapshot("s", cells))
+
+    averages = {scored.route.id: scored.average_risk for scored in result.ranked}
+    assert averages["detour"] < averages["direct"]
+    assert ids(result) == ["direct", "detour"]
 
 
 def test_then_shortest_travel_time():

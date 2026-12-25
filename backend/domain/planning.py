@@ -1,6 +1,6 @@
 """Score each route against one forecast snapshot, then rank and recommend."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -10,6 +10,8 @@ from domain.risk import RiskAssessment, RiskLevel, WeatherReading, assess
 from domain.routes import Checkpoint, Route, sample_checkpoints
 
 ALLOWED_SPACING_MILES = (10, 25, 50)
+# Average risks this close count as equal: one level higher on 5 of every 100 miles.
+AVERAGE_RISK_TIE = 0.05
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +91,7 @@ def plan_trip(trip: Trip, routes: Sequence[Route], snapshot: ForecastSnapshot) -
     """Pure function: the same trip, routes and snapshot always give the same plan."""
     if not routes:
         raise ValueError("At least one route is required")
-    ranked = tuple(sorted((score_route(trip, r, snapshot) for r in routes), key=_ranking_key))
+    ranked = _rank(score_route(trip, r, snapshot) for r in routes)
     return Plan(trip, snapshot.id, ranked, _verdict(ranked))
 
 
@@ -102,21 +104,46 @@ def score_route(trip: Trip, route: Route, snapshot: ForecastSnapshot) -> ScoredR
     return ScoredRoute(route, tuple(scored))
 
 
-def _ranking_key(scored: ScoredRoute) -> tuple[bool, bool, float, float, float, float, float]:
-    """The brief's order, after putting routes we can recommend ahead of those we cannot.
+def _rank(routes: Iterable[ScoredRoute]) -> tuple[ScoredRoute, ...]:
+    """The brief's order, except that nearly equal average risks count as a tie.
 
-    Miles and average risk are rounded so floating-point noise cannot decide a tie.
+    Each place goes to the fastest route whose average risk is close to the lowest one left.
+    Otherwise a long detour could win just because its extra calm miles dilute the average.
     """
-    average = scored.average_risk
+    remaining = sorted(routes, key=lambda r: (_severity_key(r), _average(r), r.route.duration_s))
+    ranked = []
+    while remaining:
+        safest = remaining[0]
+        tied = [
+            r
+            for r in remaining
+            if _severity_key(r) == _severity_key(safest)
+            and round(_average(r) - _average(safest), 3) <= AVERAGE_RISK_TIE
+        ]
+        best = min(tied, key=lambda r: r.route.duration_s)
+        ranked.append(best)
+        remaining.remove(best)
+    return tuple(ranked)
+
+
+def _severity_key(scored: ScoredRoute) -> tuple[bool, bool, float, float, float]:
+    """Everything that outranks average risk, with routes we can recommend first.
+
+    Miles are rounded so floating-point noise cannot decide a tie.
+    """
     return (
         not scored.is_travelable,
         not scored.is_fully_forecast,
         round(scored.miles_at(RiskLevel.NO_TRAVEL), 1),
         round(scored.miles_at(RiskLevel.SEVERE), 1),
         round(scored.miles_at(RiskLevel.HIGH), 1),
-        round(average, 3) if average is not None else float("inf"),
-        scored.route.duration_s,
     )
+
+
+def _average(scored: ScoredRoute) -> float:
+    """Average risk as the API reports it. With no forecast at all, assume the worst."""
+    average = scored.average_risk
+    return round(average, 3) if average is not None else float(RiskLevel.NO_TRAVEL)
 
 
 def _verdict(ranked: tuple[ScoredRoute, ...]) -> Verdict:

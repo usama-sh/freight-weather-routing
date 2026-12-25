@@ -67,6 +67,9 @@ There is no database. Everything stored is a short-lived cache that can be fetch
   because the brief defines No Travel as more than 1.00.
 - **Wind means sustained wind.** The brief does not mention gusts. Between two forecast hours, the
   higher wind counts.
+- **Nearly equal average risks are a tie, and the faster route wins.** Nearly equal means within
+  0.05 on the 0 to 4 scale. Otherwise a long detour could win only because its extra calm miles
+  dilute the average.
 - **Load rules apply once.** 44 mph with 45,000 lb becomes Severe, not No Travel.
 - **Missing weather is Unknown, never Low.** A route with Unknown miles is not recommended.
 - **Each checkpoint stands for the road halfway to its neighbors.** That is how miles per risk

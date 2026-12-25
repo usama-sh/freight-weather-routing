@@ -113,10 +113,13 @@ describe("explanation", () => {
     );
   });
 
-  it("falls through to travel time when risk is equal", () => {
-    expect(explainChoice(plan(route(), route({ id: "B", duration_s: 9000 })))).toBe(
-      "Weather risk is equal, so the faster route wins.",
-    );
+  it("falls through to travel time when risk is about equal", () => {
+    const best = route({ average_risk: 0.017 });
+    for (const average_risk of [0.014, 0.017, 0.067]) {
+      expect(explainChoice(plan(best, route({ id: "B", duration_s: 9000, average_risk })))).toBe(
+        "Weather risk is about equal, so the faster route wins.",
+      );
+    }
   });
 
   it("formats durations", () => {

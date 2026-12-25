@@ -2,6 +2,8 @@ import type { Checkpoint, Plan, Risk, Route } from "./api";
 import { RISK_LABEL } from "./risk";
 
 export const HOUR_MS = 3_600_000;
+/** Matches AVERAGE_RISK_TIE in the backend's domain/planning.py. */
+const AVERAGE_RISK_TIE = 0.05;
 
 const time = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
@@ -55,8 +57,8 @@ function reason(best: Route, next: Route): string {
     const saved = next.miles_by_risk[risk] - best.miles_by_risk[risk];
     if (saved > 0.05) return `It has ${formatMiles(Math.max(saved, 1))} less ${label} risk than Route ${next.id}.`;
   }
-  if ((next.average_risk ?? 0) - (best.average_risk ?? 0) > 0.0005) {
+  if ((next.average_risk ?? 0) - (best.average_risk ?? 0) > AVERAGE_RISK_TIE + 0.0005) {
     return `It has a lower average risk than Route ${next.id}.`;
   }
-  return "Weather risk is equal, so the faster route wins.";
+  return "Weather risk is about equal, so the faster route wins.";
 }

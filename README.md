@@ -1,0 +1,96 @@
+# Clear Haul: weather-aware truck routing
+
+Enter a trip, a departure time and a load weight. The app compares three routes, checks the
+forecast at the time the truck will reach each checkpoint, and recommends the safest route.
+
+- **Backend:** Django and Django REST Framework (`backend/`)
+- **Frontend:** React, TypeScript and MapLibre (`frontend/`)
+- **Data:** Valhalla and OSRM (routes), Open-Meteo (weather), Photon (place search),
+  OpenFreeMap (map tiles). None of them needs an API key.
+
+**Tip:** weather is often calm. Tick **Use a sample storm** to see the risk rules change the
+recommendation. The app labels that weather as invented.
+
+## Run it locally
+
+You need [uv](https://docs.astral.sh/uv/) and Node 22.
+
+```bash
+cd backend
+uv sync
+DJANGO_DEBUG=1 uv run python manage.py runserver
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173.
+
+### Checks
+
+```bash
+cd backend && uv run pytest && uv run ruff check . && uv run mypy
+cd frontend && npm test && npm run lint && npm run build
+```
+
+## How it works
+
+```text
+trip → 3 routes → checkpoints and ETAs → weather snapshot → risk → ranking
+                                               └→ 48-hour heatmap
+```
+
+| Folder | Job |
+|---|---|
+| `backend/domain/` | Risk, checkpoint and ranking rules. Pure Python, with no Django or network code. |
+| `backend/providers/` | One adapter per outside service. |
+| `backend/api/` | Views, validation and caching. |
+| `frontend/src/heatmap.ts` | Draws the heatmap. |
+| `frontend/src/components/` | The form, results and map. |
+
+The heatmap reuses the forecast snapshot that ranked the routes, so the map and the
+recommendation cannot disagree at a checkpoint. All 49 hours load once, so the slider needs no
+network calls.
+
+## Decisions where the brief was open
+
+- **No Travel miles rank first**, ahead of Severe miles. If every route has some, the app says
+  "Do not depart" instead of recommending one.
+- **Shared limits take the riskier band.** Rain of 0.25 in/hr is High. Exactly 1.00 stays Severe,
+  because the brief defines No Travel as more than 1.00.
+- **Wind means sustained wind.** Gusts are shown but not scored. Between two forecast hours, the
+  higher wind counts.
+- **Load rules apply once.** 44 mph with 45,000 lb becomes Severe, not No Travel.
+- **Missing weather is Unknown, never Low.** A route with Unknown miles is not recommended.
+- **Each checkpoint stands for the road halfway to its neighbors.** That is how miles per risk
+  level are counted.
+
+## How it finds three routes
+
+Routing services often return only one or two. The app then adds detour points on major roads to
+either side of the trip, removes any out-and-back stretch, and drops routes that share over 70% of
+their road with another or take over 1.5 times as long. If three distinct routes still cannot be
+found, the app says so.
+
+## Known limits
+
+- Trips over about 930 miles in a straight line use car driving times, because the free truck
+  router refuses them. The app says when this happens.
+- ETAs leave out rest stops and hours-of-service breaks.
+- Truck routing uses Valhalla's default truck size. Load weight affects risk, not road choice.
+- Open-Meteo's free tier allows 600 calls a minute and is for non-commercial use. Several new long
+  trips in one minute can leave gaps, which the app reports and offers to reload.
+- The free API server sleeps when idle, so the first request can take about a minute.
+
+## Deploy
+
+1. **Database (Neon):** copy the pooled connection string.
+2. **API (Render):** New → Blueprint, and choose this repository. Set `DATABASE_URL` to the
+   Neon string, and `CORS_ALLOWED_ORIGINS` to the Vercel address.
+3. **Frontend (Vercel):** import the repository, set the root directory to `frontend`, and set
+   `VITE_API_URL` to the Render address. Leave trailing slashes off both addresses.

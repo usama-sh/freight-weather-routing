@@ -1,0 +1,31 @@
+[project]
+name = "spotter-weather-routing"
+version = "0.1.0"
+description = "Weather-aware truck routing: backend"
+requires-python = ">=3.12"
+dependencies = [
+    "dj-database-url>=3.2.0",
+    "django>=6.1.4",
+    "django-cors-headers>=4.9.0",
+    "djangorestframework>=3.18.3",
+    "gunicorn>=27.0.1",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.11",
+]
+
+[dependency-groups]
+dev = ["mypy", "pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+packages = ["domain", "providers"]

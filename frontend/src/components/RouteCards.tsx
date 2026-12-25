@@ -29,11 +29,13 @@ export const RouteCards = memo(function RouteCards({ plan, selectedId, onSelect 
               {route.id === plan.recommended_route_id && <em>Recommended</em>}
             </span>
             <span className="route-sub">
-              {route.highways.length > 0 && `via ${route.highways.join(", ")} · `}
               {route.duration_s - fastest < 60
-                ? "fastest"
-                : `+${formatDuration(route.duration_s - fastest)}`}
-              {route.average_risk !== null && ` · average risk ${route.average_risk.toFixed(2)}`}
+                ? "Fastest"
+                : `${formatDuration(route.duration_s - fastest)} slower`}
+              {route.highways.length > 0 && `, via ${route.highways.join(" and ")}`}
+            </span>
+            <span className="route-sub">
+              {route.average_risk !== null && `Average risk ${route.average_risk.toFixed(2)} out of 4`}
             </span>
             <RiskBar route={route} />
           </span>

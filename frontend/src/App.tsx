@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, fetchHeatmap, type Heatmap, type Plan, planTrip, type TripRequest } from "./api";
 import { CheckpointList } from "./components/CheckpointList";
-import { ForecastDock } from "./components/ForecastDock";
+import { ForecastDock, LAST_HOUR } from "./components/ForecastDock";
 import { MapView } from "./components/MapView";
 import { RouteCards } from "./components/RouteCards";
 import { TripForm } from "./components/TripForm";
 import { Verdict } from "./components/Verdict";
 import { Working } from "./components/Working";
+import { HOUR_MS } from "./format";
 import type { Layer } from "./risk";
 
-const HOUR_MS = 3_600_000;
 const isPhone = () => window.matchMedia("(max-width: 820px)").matches;
 
 export function App() {
@@ -94,7 +94,7 @@ export function App() {
 
   const showCheckpoint = useCallback(
     (eta: string) => {
-      if (departure !== null) setHour(Math.min((Date.parse(eta) - departure) / HOUR_MS, 48));
+      if (departure !== null) setHour(Math.min((Date.parse(eta) - departure) / HOUR_MS, LAST_HOUR));
       if (isPhone()) stage.current?.scrollIntoView();
     },
     [departure],

@@ -20,7 +20,10 @@ export const RISK_COLOR: Record<Risk, string> = {
   no_travel: "#5a1a78",
 };
 
-export const UNKNOWN_COLOR = "#8b979d";
+/** Dark enough that colorblind drivers cannot mistake it for Low. */
+export const UNKNOWN_COLOR = "#525d63";
+
+export const riskColor = (risk: Risk | null) => (risk ? RISK_COLOR[risk] : UNKNOWN_COLOR);
 
 export type Layer = "risk" | "wind_mph" | "rain_in_per_hr" | "snow_in_per_hr";
 

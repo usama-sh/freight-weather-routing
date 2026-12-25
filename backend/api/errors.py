@@ -1,6 +1,6 @@
 """Expected failures, each with a code the frontend can act on."""
 
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, ValidationError
 
 
 class NoRoute(APIException):
@@ -29,7 +29,7 @@ class ServiceDown(APIException):
 
 def error_response(exception, context):
     """Every error has the shape {code, message, fields}."""
-    from rest_framework.exceptions import ValidationError
+    # Imported here because rest_framework.views loads this module through the settings.
     from rest_framework.views import exception_handler
 
     response = exception_handler(exception, context)

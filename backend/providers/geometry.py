@@ -1,11 +1,10 @@
 """Path helpers for turning router responses into clean routes."""
 
-from bisect import bisect_right
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
 
-from domain.routes import Point, haversine_miles
+from domain.routes import Point, haversine_miles, position_at
 
 MAX_SPUR_MILES = 100.0
 SPUR_SAMPLE_MILES = 0.05
@@ -114,21 +113,12 @@ def _samples(
 ) -> list[tuple[float, Point]]:
     count = int((end - start) / spacing)
     miles = [start + i * spacing for i in range(count + 1)]
-    return [(mile, _interpolate(path, mile)[0]) for mile in miles]
-
-
-def _interpolate(path: Path, mile: float) -> tuple[Point, float]:
-    i = min(max(bisect_right(path.miles, mile) - 1, 0), len(path.miles) - 2)
-    gap = path.miles[i + 1] - path.miles[i]
-    share = min((mile - path.miles[i]) / gap, 1.0) if gap > 0 else 0.0
-    a, b = path.points[i], path.points[i + 1]
-    point = Point(a.lat + (b.lat - a.lat) * share, a.lon + (b.lon - a.lon) * share)
-    return point, path.seconds[i] + (path.seconds[i + 1] - path.seconds[i]) * share
+    return [(mile, position_at(path.points, path.miles, path.seconds, mile)[0]) for mile in miles]
 
 
 def _cut(path: Path, start: float, end: float) -> Path:
-    start_point, start_s = _interpolate(path, start)
-    _, end_s = _interpolate(path, end)
+    start_point, start_s = position_at(path.points, path.miles, path.seconds, start)
+    _, end_s = position_at(path.points, path.miles, path.seconds, end)
     kept = [
         (p, m, s)
         for p, m, s in zip(path.points, path.miles, path.seconds, strict=True)

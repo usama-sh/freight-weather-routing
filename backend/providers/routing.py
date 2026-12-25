@@ -116,4 +116,4 @@ def _duration(found: RoutePath) -> float:
 def _option(route_id: str, found: RoutePath) -> RouteOption:
     path = found.path
     highways = tuple(name for name, _ in found.highway_miles.most_common(2))
-    return RouteOption(Route(route_id, path.points, path.seconds, path.miles[-1]), highways)
+    return RouteOption(Route(route_id, path.points, path.miles, path.seconds), highways)

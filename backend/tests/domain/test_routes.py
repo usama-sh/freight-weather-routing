@@ -8,7 +8,7 @@ DEPARTURE = datetime(2026, 12, 26, 14, tzinfo=UTC)
 
 
 def straight_route(miles, hours=2.0):
-    return Route("r", (Point(40, -100), Point(40, -99)), (0, hours * 3600), miles)
+    return Route("r", (Point(40, -100), Point(40, -99)), (0, miles), (0, hours * 3600))
 
 
 def test_haversine_matches_a_known_distance():
@@ -43,7 +43,7 @@ def test_each_checkpoint_covers_half_of_each_neighbouring_gap():
 def test_eta_follows_the_speed_of_each_stretch():
     # Two equal halves: the first takes 3 hours, the second takes 1.
     points = (Point(40, -100), Point(40, -99), Point(40, -98))
-    route = Route("r", points, (0, 3 * 3600, 4 * 3600), 100)
+    route = Route("r", points, (0, 50, 100), (0, 3 * 3600, 4 * 3600))
     checkpoints = sample_checkpoints(route, DEPARTURE, 25)
     hours = [(c.eta - DEPARTURE) / timedelta(hours=1) for c in checkpoints]
     assert hours == pytest.approx([0, 1.5, 3, 3.5, 4])
@@ -58,27 +58,23 @@ def test_positions_lie_on_the_route():
 
 def test_repeated_points_are_handled():
     points = (Point(40, -100), Point(40, -100), Point(40, -99), Point(40, -99))
-    checkpoints = sample_checkpoints(Route("r", points, (0, 0, 60, 60), 50), DEPARTURE, 25)
+    checkpoints = sample_checkpoints(
+        Route("r", points, (0, 0, 50, 50), (0, 0, 60, 60)), DEPARTURE, 25
+    )
     assert checkpoints[-1].point == Point(40, -99)
     assert checkpoints[-1].eta == DEPARTURE + timedelta(seconds=60)
 
 
 @pytest.mark.parametrize(
-    ("points", "elapsed", "miles"),
+    ("points", "miles", "elapsed"),
     [
-        ((Point(0, 0),), (0,), 1),
-        ((Point(0, 0), Point(0, 1)), (0,), 1),
-        ((Point(0, 0), Point(0, 1)), (5, 6), 1),
-        ((Point(0, 0), Point(0, 1), Point(0, 2)), (0, 9, 8), 1),
-        ((Point(0, 0), Point(0, 1)), (0, 1), 0),
+        ((Point(0, 0),), (0,), (0,)),
+        ((Point(0, 0), Point(0, 1)), (0, 1), (0,)),
+        ((Point(0, 0), Point(0, 1)), (0, 1), (5, 6)),
+        ((Point(0, 0), Point(0, 1), Point(0, 2)), (0, 1, 2), (0, 9, 8)),
+        ((Point(0, 0), Point(0, 1)), (0, 0), (0, 1)),
     ],
 )
-def test_invalid_routes_are_rejected(points, elapsed, miles):
+def test_invalid_routes_are_rejected(points, miles, elapsed):
     with pytest.raises(ValueError):
-        Route("r", points, elapsed, miles)
-
-
-def test_route_that_never_moves_is_rejected():
-    route = Route("r", (Point(1, 1), Point(1, 1)), (0, 1), 1)
-    with pytest.raises(ValueError):
-        sample_checkpoints(route, DEPARTURE, 10)
+        Route("r", points, miles, elapsed)

@@ -14,7 +14,7 @@ CALM, MODERATE, HIGH, SEVERE, NO_TRAVEL = 10, 30, 40, 50, 60
 def make_route(route_id, lat, hours=2.0):
     """100 miles along one latitude, with checkpoints at 0, 50 and 100 miles."""
     points = (Point(lat, -100), Point(lat, -99), Point(lat, -98))
-    return Route(route_id, points, (0, hours * 1800, hours * 3600), 100)
+    return Route(route_id, points, (0, 50, 100), (0, hours * 1800, hours * 3600))
 
 
 def hourly(winds):

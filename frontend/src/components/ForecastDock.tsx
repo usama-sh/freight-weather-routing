@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { formatDuration, formatTimeWithZone } from "../format";
+import { formatDuration, formatTimeWithZone, HOUR_MS } from "../format";
 import { type Layer, LAYERS, RISK_COLOR, RISK_LABEL, RISKS, UNKNOWN_COLOR } from "../risk";
 
-const LAST_HOUR = 48;
+export const LAST_HOUR = 48;
 const PLAYBACK_HOURS_PER_SECOND = 4;
 
 interface Props {
@@ -40,7 +40,7 @@ export function ForecastDock(props: Props) {
     setPlaying(!playing);
   }
 
-  const moment = formatTimeWithZone(departure + hour * 3_600_000);
+  const moment = formatTimeWithZone(departure + hour * HOUR_MS);
   return (
     <section className="dock" aria-label="Forecast">
       <div className="dock-top">

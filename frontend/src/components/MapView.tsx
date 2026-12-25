@@ -2,11 +2,10 @@ import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Checkpoint, Heatmap, Plan, Route } from "../api";
-import { formatDuration, formatTime } from "../format";
+import { conditions, formatDuration, formatTime } from "../format";
 import { milesAlong, pointAt, splitByRisk } from "../geo";
 import { HeatmapPainter } from "../heatmap";
-import { type Layer, RISK_COLOR, UNKNOWN_COLOR } from "../risk";
-import { conditions } from "./CheckpointList";
+import { type Layer, riskColor } from "../risk";
 
 // MapLibre looks for its worker beside its own file, which bundling moves.
 maplibregl.setWorkerUrl(workerUrl);
@@ -249,13 +248,10 @@ function addRouteLayers(map: maplibregl.Map): void {
       "text-size": 12,
       "text-anchor": "left",
       "text-offset": [0.9, 0],
+      "text-padding": 6,
     },
     paint: { "text-color": "#062f3a", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
   });
-}
-
-function colorOf(risk: Checkpoint["risk"]): string {
-  return risk ? RISK_COLOR[risk] : UNKNOWN_COLOR;
 }
 
 function routeLines(plan: Plan, selected: Route | null): GeoJSON.FeatureCollection {
@@ -267,7 +263,7 @@ function routeLines(plan: Plan, selected: Route | null): GeoJSON.FeatureCollecti
         properties: {
           route: route.id,
           selected: route.id === selected?.id,
-          color: colorOf(segment.risk),
+          color: riskColor(segment.risk),
         },
         geometry: { type: "LineString" as const, coordinates: segment.coordinates },
       })),
@@ -285,7 +281,7 @@ function checkpoints(plan: Plan, selected: Route | null): GeoJSON.FeatureCollect
           route: route.id,
           index,
           selected: route.id === selected?.id,
-          color: colorOf(checkpoint.risk),
+          color: riskColor(checkpoint.risk),
           eta: formatTime(checkpoint.eta),
         },
         geometry: { type: "Point" as const, coordinates: [checkpoint.lon, checkpoint.lat] },

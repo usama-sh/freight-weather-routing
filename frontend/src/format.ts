@@ -1,4 +1,7 @@
-import type { Plan, Risk, Route } from "./api";
+import type { Checkpoint, Plan, Risk, Route } from "./api";
+import { RISK_LABEL } from "./risk";
+
+export const HOUR_MS = 3_600_000;
 
 const time = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
@@ -22,6 +25,15 @@ export function formatDuration(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;
+}
+
+export function conditions({ risk, weather, raised_by_load }: Checkpoint): string {
+  if (!risk || !weather) return "No forecast";
+  const parts = [`${RISK_LABEL[risk]}${raised_by_load ? " (raised by load)" : ""}`];
+  parts.push(`${Math.round(weather.wind_mph)} mph wind`);
+  if (weather.rain_in_per_hr >= 0.01) parts.push(`${weather.rain_in_per_hr.toFixed(2)} in/hr rain`);
+  if (weather.snow_in_per_hr >= 0.01) parts.push(`${weather.snow_in_per_hr.toFixed(1)} in/hr snow`);
+  return parts.join(", ");
 }
 
 /** Why the top route won, by the first of the brief's ranking rules that decided it. */

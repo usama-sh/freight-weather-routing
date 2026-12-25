@@ -53,9 +53,11 @@ trip → 3 routes → checkpoints and ETAs → weather snapshot → risk → ran
 | `frontend/src/heatmap.ts` | Draws the heatmap. |
 | `frontend/src/components/` | The form, results and map. |
 
-The heatmap reuses the forecast snapshot that ranked the routes, so the map and the
-recommendation cannot disagree at a checkpoint. All 49 hours load once, so the slider needs no
-network calls.
+The heatmap extends the forecast snapshot that ranked the routes. It is drawn from a coarser grid
+(up to 150 points, wider apart on longer trips), so it shows the overall picture and the checkpoints
+give the exact values. All 49 hours load once, so the slider needs no network calls.
+
+There is no database. Everything stored is a short-lived cache that can be fetched again.
 
 ## Decisions where the brief was open
 
@@ -63,7 +65,7 @@ network calls.
   "Do not depart" instead of recommending one.
 - **Shared limits take the riskier band.** Rain of 0.25 in/hr is High. Exactly 1.00 stays Severe,
   because the brief defines No Travel as more than 1.00.
-- **Wind means sustained wind.** Gusts are shown but not scored. Between two forecast hours, the
+- **Wind means sustained wind.** The brief does not mention gusts. Between two forecast hours, the
   higher wind counts.
 - **Load rules apply once.** 44 mph with 45,000 lb becomes Severe, not No Travel.
 - **Missing weather is Unknown, never Low.** A route with Unknown miles is not recommended.
@@ -89,8 +91,7 @@ found, the app says so.
 
 ## Deploy
 
-1. **Database (Neon):** copy the pooled connection string.
-2. **API (Render):** New → Blueprint, and choose this repository. Set `DATABASE_URL` to the
-   Neon string, and `CORS_ALLOWED_ORIGINS` to the Vercel address.
-3. **Frontend (Vercel):** import the repository, set the root directory to `frontend`, and set
+1. **API (Render):** New → Blueprint, and choose this repository. Set
+   `CORS_ALLOWED_ORIGINS` to the Vercel address.
+2. **Frontend (Vercel):** import the repository, set the root directory to `frontend`, and set
    `VITE_API_URL` to the Render address. Leave trailing slashes off both addresses.

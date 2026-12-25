@@ -87,7 +87,6 @@ def _checkpoint_json(scored: ScoredCheckpoint) -> dict[str, Any]:
         "raised_by_load": risk.raised_by_load if risk else False,
         "weather": {
             "wind_mph": round(weather.wind_mph, 1),
-            "gust_mph": round(weather.gust_mph, 1) if weather.gust_mph is not None else None,
             "rain_in_per_hr": round(weather.rain_in_per_hr, 3),
             "snow_in_per_hr": round(weather.snow_in_per_hr, 2),
         }

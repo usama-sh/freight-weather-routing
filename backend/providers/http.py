@@ -1,5 +1,7 @@
 """Shared HTTP client and the errors adapters may raise."""
 
+import time
+from threading import Lock
 from typing import Any
 
 import httpx
@@ -17,6 +19,22 @@ class RateLimited(ProviderUnavailable):
 
 class RequestRefused(Exception):
     """The service answered, but cannot handle this request (for example, no road)."""
+
+
+class Pacer:
+    """Spaces out requests to a shared public server, across all threads."""
+
+    def __init__(self, seconds_between_requests: float) -> None:
+        self._gap = seconds_between_requests
+        self._lock = Lock()
+        self._next_at = 0.0
+
+    def wait(self) -> None:
+        with self._lock:
+            now = time.monotonic()
+            send_at = max(now, self._next_at)
+            self._next_at = send_at + self._gap
+        time.sleep(send_at - now)
 
 
 def new_client(timeout_s: float) -> httpx.Client:

@@ -27,20 +27,19 @@ def cell_center(cell: Cell) -> Point:
 class HourlyForecast:
     """Hourly values for one place, using Open-Meteo's timing.
 
-    Wind is the speed at the stated hour. Rain, snow and gusts describe the hour that
+    Wind is the speed at the stated hour. Rain and snow describe the hour that
     ends at the stated hour, so the 15:00 rain value fell between 14:00 and 15:00.
     """
 
     start: datetime
     wind_mph: HourlyValues
-    gust_mph: HourlyValues
     rain_in: HourlyValues
     snow_in: HourlyValues
 
     def __post_init__(self) -> None:
         if self.start.tzinfo is None:
             raise ValueError("Forecast start must include a time zone")
-        if len({len(self.wind_mph), len(self.gust_mph), len(self.rain_in), len(self.snow_in)}) != 1:
+        if len({len(self.wind_mph), len(self.rain_in), len(self.snow_in)}) != 1:
             raise ValueError("Every forecast variable needs the same number of hours")
 
     def reading_at(self, moment: datetime) -> WeatherReading | None:
@@ -62,7 +61,6 @@ class HourlyForecast:
             wind_mph=max(wind_before, wind_after),
             rain_in_per_hr=rain,
             snow_in_per_hr=snow,
-            gust_mph=self.gust_mph[hour_end],
         )
 
 

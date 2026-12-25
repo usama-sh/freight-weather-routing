@@ -41,10 +41,11 @@ class FakeWeather:
     def fetch(self, cells, start, hours):
         cells = list(cells)
         self.requested += cells
+        self.last_hour = start + timedelta(hours=hours - 1)
         if self.wind is None:
             return {}
         wind, dry = (self.wind,) * hours, (0.0,) * hours
-        return {cell: HourlyForecast(start, wind, wind, dry, dry) for cell in cells}
+        return {cell: HourlyForecast(start, wind, dry, dry) for cell in cells}
 
 
 @pytest.fixture(autouse=True)
@@ -157,8 +158,11 @@ def test_trip_past_the_forecast_is_rejected(client):
     assert (response.status_code, response.json()["code"]) == (422, "beyond_forecast")
 
 
-def test_sample_storm_is_labelled_and_changes_the_recommendation(client, fakes):
-    request = body(load_lb=20_000)
+@pytest.mark.parametrize("spacing", [10, 25, 50])
+@pytest.mark.parametrize("minute", range(0, 60, 10))
+def test_sample_storm_is_labelled_and_changes_the_recommendation(client, fakes, minute, spacing):
+    departure = (timezone.now() + timedelta(hours=2)).replace(minute=minute)
+    request = body(load_lb=20_000, departure=departure.isoformat(), spacing_miles=spacing)
     live = client.post("/api/plans", request, format="json").json()
     fakes[1].requested.clear()
     storm = client.post("/api/plans", request | {"sample_storm": True}, format="json").json()
@@ -178,3 +182,17 @@ def test_sample_storm_does_not_leak_into_live_plans(client):
     client.post("/api/plans", request | {"sample_storm": True}, format="json")
     live = client.post("/api/plans", request, format="json").json()
     assert all(route["miles_by_risk"]["severe"] == 0 for route in live["routes"])
+
+
+def test_forecast_request_stops_at_the_last_available_hour(client, fakes):
+    # Open-Meteo rejects a whole request that goes past its last hour.
+    midnight = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    departure = (midnight + timedelta(days=15)).isoformat()
+    data = client.post("/api/plans", body(departure=departure), format="json").json()
+    assert data["verdict"] == "recommended"
+    assert fakes[1].last_hour == midnight + timedelta(days=16, hours=-1)
+
+    # The slider runs past the forecast here. Those hours are unknown, not low.
+    heatmap = client.get(f"/api/plans/{data['snapshot_id']}/heatmap").json()
+    assert heatmap["cells"][0]["risk"][0] == 0
+    assert heatmap["cells"][0]["risk"][48] is None

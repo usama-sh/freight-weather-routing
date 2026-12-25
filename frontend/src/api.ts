@@ -20,7 +20,6 @@ export interface TripRequest {
 
 export interface Weather {
   wind_mph: number;
-  gust_mph: number | null;
   rain_in_per_hr: number;
   snow_in_per_hr: number;
 }

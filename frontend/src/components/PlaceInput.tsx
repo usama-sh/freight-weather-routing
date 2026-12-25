@@ -20,11 +20,6 @@ export function PlaceInput({ label, value, error, onChange }: Props) {
   const [status, setStatus] = useState("");
   const typed = useRef(false);
 
-  // The parent can change the value too, when it swaps the two ends.
-  useEffect(() => {
-    if (value) setText(value.label);
-  }, [value]);
-
   useEffect(() => {
     const query = text.trim();
     if (!typed.current || query.length < 2) return;

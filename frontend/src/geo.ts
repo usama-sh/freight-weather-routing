@@ -1,8 +1,6 @@
-/** Positions along a route, for coloring its line and moving the truck. */
+/** Positions along a route, for coloring its line and placing its tag. */
 
 import type { LonLat, Risk, Route } from "./api";
-
-const HOUR_MS = 3_600_000;
 
 export interface RiskSegment {
   risk: Risk | null;
@@ -33,21 +31,6 @@ export function splitByRisk(route: Route): RiskSegment[] {
     start = end;
   }
   return segments;
-}
-
-/** Where the truck is, a number of hours after departure. It stays put after arriving. */
-export function truckPosition(route: Route, miles: number[], hour: number): LonLat {
-  const stops = route.checkpoints;
-  const departure = Date.parse(stops[0]!.eta);
-  const now = departure + hour * HOUR_MS;
-  const next = stops.findIndex((stop) => Date.parse(stop.eta) > now);
-  if (next === -1) return route.geometry.at(-1)!;
-  if (next === 0) return route.geometry[0]!;
-  const before = stops[next - 1]!;
-  const after = stops[next]!;
-  const from = Date.parse(before.eta);
-  const share = (now - from) / (Date.parse(after.eta) - from);
-  return pointAt(route.geometry, miles, before.mile + (after.mile - before.mile) * share);
 }
 
 export function pointAt(line: LonLat[], miles: number[], mile: number): LonLat {

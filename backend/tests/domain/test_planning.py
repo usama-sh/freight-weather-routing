@@ -19,7 +19,7 @@ def make_route(route_id, lat, hours=2.0):
 
 def hourly(winds):
     zeros = (0.0,) * len(winds)
-    return HourlyForecast(DEPARTURE, tuple(winds), tuple(winds), zeros, zeros)
+    return HourlyForecast(DEPARTURE, tuple(winds), zeros, zeros)
 
 
 def plan(routes, load_lb=0):

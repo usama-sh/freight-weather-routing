@@ -14,7 +14,6 @@ from domain.routes import Point, Route, haversine_miles, sample_checkpoints
 CALM_WIND_MPH = 8.0
 STORM_WIND_MPH = 44.0  # Added at the center, for a peak of 52 mph (Severe).
 STORM_RAIN_IN_PER_HR = 0.45
-GUST_FACTOR = 1.35
 EASTWARD_MPH = 12.0
 MILES_PER_DEGREE = 69.0
 
@@ -28,11 +27,15 @@ class SampleStorm:
     radius_miles: float
 
     @classmethod
-    def on_route(cls, route: Route, departure: datetime) -> "SampleStorm":
-        """Meet the truck halfway, small enough that other routes can go around."""
-        halfway = sample_checkpoints(route, departure, route.distance_miles / 2)[1]
+    def on_route(cls, route: Route, departure: datetime, spacing_miles: float) -> "SampleStorm":
+        """Meet the truck at the checkpoint nearest halfway, small enough to drive around."""
+        checkpoints = sample_checkpoints(route, departure, spacing_miles)
+        halfway = min(checkpoints, key=lambda c: abs(c.mile - route.distance_miles / 2))
         radius = min(max(route.distance_miles * 0.08, 12.0), 90.0)
-        return cls(halfway.point, halfway.eta, radius)
+        # Forecasts are hourly, so a storm peaking between two hours would look weaker than it is.
+        hour = halfway.eta.replace(minute=0, second=0, microsecond=0)
+        peak = hour if hour == halfway.eta else hour + timedelta(hours=1)
+        return cls(halfway.point, peak, radius)
 
     def fetch(
         self, cells: Iterable[Cell], start: datetime, hours: int
@@ -46,15 +49,17 @@ class SampleStorm:
         return HourlyForecast(
             start=times[0],
             wind_mph=wind,
-            gust_mph=tuple(w * GUST_FACTOR for w in wind),
             rain_in=tuple(STORM_RAIN_IN_PER_HR * s for s in strength),
             snow_in=(0.0,) * len(times),
         )
 
     def _strength(self, place: Point, time: datetime) -> float:
-        """1 at the center, fading to almost nothing at twice the radius."""
+        """1 across the center, fading to nothing before twice the radius.
+
+        The flat center means a checkpoint a few miles off still sees the full storm.
+        """
         hours_from_peak = (time - self.peak) / timedelta(hours=1)
         miles_per_degree_lon = MILES_PER_DEGREE * math.cos(math.radians(self.center.lat))
         drift = EASTWARD_MPH * hours_from_peak / miles_per_degree_lon
         distance = haversine_miles(place, Point(self.center.lat, self.center.lon + drift))
-        return math.exp(-((distance / self.radius_miles) ** 2))
+        return math.exp(-((distance / self.radius_miles) ** 4))

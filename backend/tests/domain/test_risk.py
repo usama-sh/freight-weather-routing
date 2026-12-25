@@ -88,7 +88,3 @@ def test_worst_condition_sets_the_level():
 
 def test_load_does_not_raise_rain_or_snow():
     assert assess(WeatherReading(0, 0.6, 0), 80_000).level is SEVERE
-
-
-def test_gusts_are_not_scored():
-    assert assess(WeatherReading(10, 0, 0, gust_mph=70), 80_000).level is LOW

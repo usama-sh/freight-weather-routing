@@ -14,15 +14,14 @@ logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 50  # Larger batches were several times slower in testing.
 PARALLEL_BATCHES = 6
-VARIABLES = "wind_speed_10m,wind_gusts_10m,rain,showers,snowfall"
+VARIABLES = "wind_speed_10m,rain,showers,snowfall"
 
 
 class OpenMeteo:
-    def __init__(self, api_key: str = "") -> None:
+    url = "https://api.open-meteo.com/v1/forecast"
+
+    def __init__(self) -> None:
         self._client = new_client(timeout_s=15)
-        self._api_key = api_key
-        host = "customer-api.open-meteo.com" if api_key else "api.open-meteo.com"
-        self._url = f"https://{host}/v1/forecast"
 
     def fetch(
         self, cells: Iterable[Cell], start: datetime, hours: int
@@ -60,9 +59,7 @@ class OpenMeteo:
             "start_hour": _hour(start),
             "end_hour": _hour(start + timedelta(hours=hours - 1)),
         }
-        if self._api_key:
-            params["apikey"] = self._api_key
-        data = get_json(self._client, self._url, params)
+        data = get_json(self._client, self.url, params)
         places = data if isinstance(data, list) else [data]  # One location is not in a list.
         try:
             return {
@@ -80,7 +77,6 @@ def _parse(hourly: dict[str, Any]) -> HourlyForecast:
     return HourlyForecast(
         start=datetime.fromisoformat(hourly["time"][0]).replace(tzinfo=UTC),
         wind_mph=tuple(hourly["wind_speed_10m"]),
-        gust_mph=tuple(hourly["wind_gusts_10m"]),
         rain_in=_sum(hourly["rain"], hourly["showers"]),  # Showers are rain too.
         snow_in=tuple(hourly["snowfall"]),
     )

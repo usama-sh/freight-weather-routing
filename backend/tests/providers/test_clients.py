@@ -1,6 +1,8 @@
 """Adapters against recorded response shapes, with no network."""
 
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from itertools import pairwise
 
@@ -8,13 +10,31 @@ import httpx
 import pytest
 
 from domain.routes import Point
-from providers.http import ProviderUnavailable, RequestRefused
+from providers import routers
+from providers.http import Pacer, ProviderUnavailable, RequestRefused
 from providers.open_meteo import OpenMeteo
 from providers.photon import Photon
 from providers.routers import OsrmRouter, ValhallaRouter
 
 START = datetime(2026, 12, 26, 14, tzinfo=UTC)
 A, B = Point(38.5, -120.2), Point(43.252, -126.453)
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(routers, "SECONDS_BETWEEN_REQUESTS", 0)
+
+
+def test_pacer_spaces_out_parallel_requests():
+    pacer, sent = Pacer(0.05), []
+
+    def send(_):
+        pacer.wait()
+        sent.append(time.monotonic())
+
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(send, range(3)))
+    assert all(later - earlier >= 0.045 for earlier, later in pairwise(sorted(sent)))
 
 
 def encode(points):
@@ -106,15 +126,13 @@ def count_valhalla_detour_requests(origin, via, destination):
     return len(queries)
 
 
-def test_valhalla_splits_only_detours_over_the_server_limit(monkeypatch):
-    monkeypatch.setattr(ValhallaRouter, "seconds_between_requests", 0)
+def test_valhalla_splits_only_detours_over_the_server_limit():
     assert count_valhalla_detour_requests(Point(40, -100), Point(41, -98), Point(40, -96)) == 1
     assert count_valhalla_detour_requests(Point(40, -100), Point(41, -90), Point(40, -80)) == 2
 
 
 @pytest.mark.parametrize(("limited", "succeeds"), [(1, True), (2, False)])
 def test_valhalla_retries_once_when_rate_limited(monkeypatch, limited, succeeds):
-    monkeypatch.setattr(ValhallaRouter, "seconds_between_requests", 0)
     monkeypatch.setattr(ValhallaRouter, "seconds_after_rate_limit", 0)
     answers = [httpx.Response(429)] * limited
     answers.append(httpx.Response(200, json={"trip": {"legs": [valhalla_leg(A, B)]}}))
@@ -157,7 +175,6 @@ def place(wind):
         "hourly": {
             "time": ["2026-12-26T14:00", "2026-12-26T15:00"],
             "wind_speed_10m": [wind, wind],
-            "wind_gusts_10m": [None, 9],
             "rain": [0.1, None],
             "showers": [0.2, 0.1],
             "snowfall": [0, 0],

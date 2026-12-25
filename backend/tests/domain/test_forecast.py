@@ -10,7 +10,6 @@ START = datetime(2026, 12, 26, 14, tzinfo=UTC)
 FORECAST = HourlyForecast(
     start=START,
     wind_mph=(10, 30, 20),
-    gust_mph=(11, 31, 21),
     rain_in=(9, 0.2, 0.7),
     snow_in=(9, 0.0, 1.5),
 )
@@ -20,7 +19,6 @@ def test_between_hours_uses_the_hour_we_are_in():
     reading = FORECAST.reading_at(START + timedelta(minutes=20))
     assert reading.rain_in_per_hr == 0.2  # The 15:00 value covers 14:00 to 15:00.
     assert reading.snow_in_per_hr == 0.0
-    assert reading.gust_mph == 31
 
 
 @pytest.mark.parametrize(("minutes", "wind"), [(0, 10), (1, 30), (60, 30), (90, 30)])
@@ -37,11 +35,6 @@ def test_outside_the_forecast_is_missing(minutes):
 def test_a_missing_scored_value_makes_the_reading_missing(field):
     forecast = replace(FORECAST, **{field: (0, None, 0)})
     assert forecast.reading_at(START + timedelta(minutes=30)) is None
-
-
-def test_a_missing_gust_does_not():
-    forecast = replace(FORECAST, gust_mph=(None, None, None))
-    assert forecast.reading_at(START).gust_mph is None
 
 
 def test_snapshot_converts_time_zones_and_shares_cells():

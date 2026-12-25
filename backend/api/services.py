@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from django.conf import settings
 from django.core.cache import cache, caches
 
 from domain.corridor import Corridor, build_corridor
@@ -22,7 +21,7 @@ from providers.sample_storm import SampleStorm
 HEATMAP_HOURS = 48
 MAX_HEATMAP_CELLS = 150  # Each cell counts against the weather quota.
 CORRIDOR_SAMPLE_MILES = 10
-FORECAST_DAYS = 15  # Open-Meteo offers 16 days, counting today.
+FORECAST_DAYS = 16  # Counting today, in UTC.
 
 ROUTES_TTL_S = 24 * 3600
 WEATHER_TTL_S = 3600
@@ -30,7 +29,7 @@ PLAN_TTL_S = 2 * 3600
 GEOCODE_TTL_S = 24 * 3600
 
 ROUTERS = (ValhallaRouter(), OsrmRouter())
-WEATHER = OpenMeteo(settings.OPEN_METEO_API_KEY)
+WEATHER = OpenMeteo()
 PLACES = Photon()
 
 
@@ -90,16 +89,21 @@ def plan(
     routes = [option.route for option in search.options]
 
     last_arrival = trip.departure + timedelta(seconds=max(r.duration_s for r in routes))
-    if last_arrival > datetime.now(UTC) + timedelta(days=FORECAST_DAYS):
+    last_hour = _last_forecast_hour(datetime.now(UTC))
+    if last_arrival >= last_hour:
         raise BeyondForecast
 
-    window = _window(trip.departure, last_arrival)
+    window = _window(trip.departure, last_arrival, last_hour)
     cells = {
         cell_for(checkpoint.point)
         for route in routes
         for checkpoint in sample_checkpoints(route, trip.departure, trip.spacing_miles)
     }
-    storm = SampleStorm.on_route(routes[0], trip.departure) if sample_storm else None
+    storm = (
+        SampleStorm.on_route(routes[0], trip.departure, trip.spacing_miles)
+        if sample_storm
+        else None
+    )
     forecasts = _forecasts(cells, window, storm)
     snapshot = ForecastSnapshot(uuid.uuid4().hex, datetime.now(UTC), forecasts)
     corridor_points = tuple(
@@ -135,12 +139,21 @@ def _routes(origin: Point, destination: Point) -> RouteSearch:
     return search
 
 
-def _window(departure: datetime, last_arrival: datetime) -> ForecastWindow:
-    """Whole hours covering the trip and the slider, in 24-hour steps to reuse the cache."""
+def _last_forecast_hour(now: datetime) -> datetime:
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return midnight + timedelta(days=FORECAST_DAYS, hours=-1)
+
+
+def _window(departure: datetime, last_arrival: datetime, last_hour: datetime) -> ForecastWindow:
+    """Whole hours covering the trip and the slider, in 24-hour steps to reuse the cache.
+
+    It stops at the last forecast hour, because Open-Meteo refuses a request that goes past it.
+    """
     start = departure.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
     end = max(last_arrival, departure + timedelta(hours=HEATMAP_HOURS))
     hours_needed = math.ceil((end - start) / timedelta(hours=1)) + 2
-    return ForecastWindow(start, math.ceil(hours_needed / 24) * 24)
+    hours_available = (last_hour - start) // timedelta(hours=1) + 1
+    return ForecastWindow(start, min(math.ceil(hours_needed / 24) * 24, hours_available))
 
 
 def _forecasts(

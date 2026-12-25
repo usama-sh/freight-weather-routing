@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Checkpoint, Heatmap, Plan, Risk, Route } from "./api";
 import { explainChoice, formatDuration } from "./format";
-import { milesAlong, splitByRisk, truckPosition } from "./geo";
+import { milesAlong, splitByRisk } from "./geo";
 import { buildBlend, buildLevels } from "./heatmap";
 import { LAYERS, toRiskScale } from "./risk";
 
@@ -50,15 +50,6 @@ describe("route geometry", () => {
     expect(segments[0]!.coordinates.at(-1)![0]).toBeCloseTo(-99.75);
     expect(segments[1]!.coordinates[0]![0]).toBeCloseTo(-99.75);
     expect(segments[1]!.coordinates.at(-1)![0]).toBeCloseTo(-99);
-  });
-
-  it("moves the truck by ETA, not at an even speed", () => {
-    const trip = route();
-    const lonAt = (hour: number) => truckPosition(trip, milesAlong(trip), hour)[0];
-    expect(lonAt(0)).toBe(-100);
-    expect(lonAt(0.5)).toBeCloseTo(-99.5);
-    expect(lonAt(1.25)).toBeCloseTo(-99.25);
-    expect(lonAt(48)).toBe(-99);
   });
 });
 

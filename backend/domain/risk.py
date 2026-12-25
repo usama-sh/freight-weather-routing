@@ -23,7 +23,6 @@ class WeatherReading:
     wind_mph: float
     rain_in_per_hr: float
     snow_in_per_hr: float
-    gust_mph: float | None = None  # Shown to the driver, never scored.
 
 
 @dataclass(frozen=True, slots=True)

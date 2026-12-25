@@ -3,7 +3,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Checkpoint, Heatmap, Plan, Route } from "../api";
 import { formatDuration, formatTime } from "../format";
-import { milesAlong, pointAt, splitByRisk, truckPosition } from "../geo";
+import { milesAlong, pointAt, splitByRisk } from "../geo";
 import { HeatmapPainter } from "../heatmap";
 import { type Layer, RISK_COLOR, UNKNOWN_COLOR } from "../risk";
 import { conditions } from "./CheckpointList";
@@ -172,26 +172,6 @@ export function MapView({ plan, selected, heatmap, layer, hour, onSelect }: Prop
     source.play();
     source.pause();
   }, [map, painter, layer, hour]);
-
-  const miles = useMemo(() => (selected ? milesAlong(selected) : []), [selected]);
-  const truck = useRef<maplibregl.Marker | null>(null);
-
-  useEffect(() => {
-    if (!map || !selected) return;
-    const element = document.createElement("div");
-    element.className = "truck";
-    truck.current = new maplibregl.Marker({ element })
-      .setLngLat(selected.geometry[0]!)
-      .addTo(map);
-    return () => {
-      truck.current?.remove();
-      truck.current = null;
-    };
-  }, [map, selected]);
-
-  useEffect(() => {
-    if (selected) truck.current?.setLngLat(truckPosition(selected, miles, hour));
-  }, [map, selected, miles, hour]);
 
   return <div ref={container} className="map" role="region" aria-label="Route map" />;
 }

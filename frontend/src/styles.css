@@ -42,12 +42,7 @@ button:disabled { cursor: default; opacity: 0.55; }
   background: var(--paper); border: 1px solid #a9babf; border-radius: 6px;
 }
 .field input[aria-invalid="true"] { border-color: var(--danger); }
-.ends { position: relative; display: grid; gap: 10px; padding-right: 50px; }
-.swap {
-  position: absolute; right: 0; top: 50%; width: 40px; height: 40px; padding: 10px;
-  background: var(--wash); border: 0; border-radius: 6px;
-}
-.swap svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ends { display: grid; gap: 10px; }
 .pair { display: grid; grid-template-columns: 1.65fr 1fr; gap: 10px; }
 .message { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
 .error { color: var(--danger); }
@@ -142,11 +137,6 @@ button:disabled { cursor: default; opacity: 0.55; }
 .route-tag b { padding: 4px 7px; font: 700 14px/1 var(--sign); background: var(--wash); border-radius: 4px; }
 .route-tag[aria-pressed="true"] { z-index: 2; background: var(--deep); color: #fff; }
 .route-tag[aria-pressed="true"] b { background: var(--amber); color: var(--ink); }
-.truck {
-  z-index: 3; width: 20px; height: 20px; pointer-events: none;
-  background: var(--amber); border: 4px solid var(--ink); border-radius: 50%;
-  box-shadow: 0 0 0 3px #fff;
-}
 .maplibregl-popup { z-index: 4; }
 .maplibregl-popup-content { padding: 12px 30px 12px 14px; font: 14px/1.4 Barlow, sans-serif; border-radius: 6px; }
 

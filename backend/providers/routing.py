@@ -16,7 +16,7 @@ WANTED_ROUTES = 3
 MAX_OVERLAP = 0.7  # Routes sharing more road than this count as the same choice.
 MAX_TIME_RATIO = 1.5  # Drop detours that take over 1.5 times the fastest route.
 # How far to push the trip's midpoint sideways, as a share of trip length.
-DETOUR_ROUNDS = ((0.12, -0.12), (0.22, -0.22))
+DETOUR_ROUNDS = ((0.15, -0.15), (0.25, -0.25))
 
 
 class NoRouteFound(Exception):

@@ -51,20 +51,6 @@ export const TripForm = memo(function TripForm({ busy, error, onSubmit }: Props)
           error={problem("destination")}
           onChange={setDestination}
         />
-        <button
-          type="button"
-          className="swap"
-          aria-label="Swap origin and destination"
-          disabled={!origin || !destination}
-          onClick={() => {
-            setOrigin(destination);
-            setDestination(origin);
-          }}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" />
-          </svg>
-        </button>
       </div>
       <div className="pair">
         <Field label="Departs (your time)" error={problem("departure")}>

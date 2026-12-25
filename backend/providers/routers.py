@@ -6,14 +6,14 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 from itertools import accumulate
-from threading import Lock
 from typing import Any, Protocol
 
 from domain.routes import Point, haversine_miles
 from providers.geometry import Path, decode_polyline, join, miles_along, trim_spur
-from providers.http import ProviderUnavailable, RateLimited, get_json, new_client
+from providers.http import Pacer, ProviderUnavailable, RateLimited, get_json, new_client
 
 METERS_PER_MILE = 1609.344
+SECONDS_BETWEEN_REQUESTS = 1.0  # The public servers allow one request per second.
 HIGHWAY = re.compile(r"\b(I|US|[A-Z]{2}) (\d+)\b")
 
 
@@ -42,13 +42,11 @@ class ValhallaRouter:
     truck_aware = True
     url = "https://valhalla1.openstreetmap.de/route"
     max_straight_miles = 1_500_000 / METERS_PER_MILE  # Per request, stop to stop.
-    seconds_between_requests = 0.5
     seconds_after_rate_limit = 1.5
 
     def __init__(self) -> None:
         self._client = new_client(timeout_s=15)
-        self._lock = Lock()
-        self._next_request_at = 0.0
+        self._pacer = Pacer(SECONDS_BETWEEN_REQUESTS)
 
     def direct(self, origin: Point, destination: Point) -> list[RoutePath]:
         trips = self._route([_location(origin), _location(destination)], alternates=2)
@@ -91,11 +89,7 @@ class ValhallaRouter:
             raise ProviderUnavailable("Unexpected response from Valhalla") from error
 
     def _get(self, params: dict[str, str]) -> Any:
-        with self._lock:
-            now = time.monotonic()
-            send_at = max(now, self._next_request_at)
-            self._next_request_at = send_at + self.seconds_between_requests
-        time.sleep(send_at - now)
+        self._pacer.wait()
         return get_json(self._client, self.url, params)
 
 
@@ -108,6 +102,7 @@ class OsrmRouter:
 
     def __init__(self) -> None:
         self._client = new_client(timeout_s=25)
+        self._pacer = Pacer(SECONDS_BETWEEN_REQUESTS)
 
     def direct(self, origin: Point, destination: Point) -> list[RoutePath]:
         return [RoutePath(path) for path, _ in self._route([origin, destination], alternatives="3")]
@@ -118,6 +113,7 @@ class OsrmRouter:
 
     def _route(self, points: list[Point], alternatives: str) -> list[tuple[Path, float]]:
         coordinates = ";".join(f"{p.lon:.6f},{p.lat:.6f}" for p in points)
+        self._pacer.wait()
         data = get_json(
             self._client,
             f"{self.base_url}/route/v1/driving/{coordinates}",
